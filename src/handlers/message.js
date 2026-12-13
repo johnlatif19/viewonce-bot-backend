@@ -1,4 +1,4 @@
-const { saveMedia } = require('../utils/media');
+const { uploadMediaToCloudinary } = require('../utils/media');
 
 async function handleMessages(sock, messages) {
     for (const msg of messages) {
@@ -7,11 +7,15 @@ async function handleMessages(sock, messages) {
         if (sock.isViewOnceMessage(msg)) {
             try {
                 const mediaInfo = sock.extractViewOnce(msg);
-                console.log(`📥 View Once: ${mediaInfo.mediaType}`);
+                console.log(`📥 تم استلام View Once: النوع=${mediaInfo.mediaType}`);
 
                 const buffer = await sock.downloadViewOnce(msg);
-                const filepath = saveMedia(buffer, mediaInfo.mediaType);
-                console.log(`💾 محفوظ: ${filepath}`);
+
+                const cloudinaryUrl = await uploadMediaToCloudinary(buffer, mediaInfo.mediaType);
+
+                if (cloudinaryUrl) {
+                    console.log(`🔗 رابط الملف: ${cloudinaryUrl}`);
+                }
 
             } catch (err) {
                 console.error('فشل معالجة View Once:', err.message);
