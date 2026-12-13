@@ -1,9 +1,14 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@aldy11/baileys');
+const { default: makeWASocket, DisconnectReason, proto, initAuthCreds, BufferJSON } = require('@aldy11/baileys');
+const usePostgresAuthState = require('pg2s-baileys');
 const config = require('./config');
 const pino = require('pino');
 
 async function createConnection() {
-    const { state, saveCreds } = await useMultiFileAuthState('auth_info');
+    const { state, saveCreds, resetSession } = await usePostgresAuthState(
+        { connectionString: process.env.DATABASE_URL },
+        config.phoneNumber, // يُستخدم كـ Session ID للعزل
+        { proto, initAuthCreds, BufferJSON }
+    );
 
     const sock = makeWASocket({
         auth: state,
@@ -14,6 +19,7 @@ async function createConnection() {
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async ({ connection, qr, lastDisconnect }) => {
+        // طلب كود الاقتران
         if (qr && !sock.authState.creds.registered) {
             const phone = config.phoneNumber;
             if (!phone) {
@@ -22,7 +28,8 @@ async function createConnection() {
             }
             try {
                 const code = await sock.requestPairingCode(phone);
-                console.log(`\n📱 رمز الاقتران: ${code}\n`);
+                console.log(`\n📱 رمز الاقتران الخاص بك: ${code}\n`);
+                console.log('على هاتفك: WhatsApp → الأجهزة المرتبطة → ربط جهاز → "الربط باستخدام رقم الهاتف" → أدخل الرمز\n');
             } catch (err) {
                 console.error('فشل طلب رمز الاقتران:', err.message);
             }
@@ -33,11 +40,13 @@ async function createConnection() {
             console.log('حالة View Once:', sock.isViewOnceSupported ? 'مدعوم' : 'غير مدعوم');
         }
 
+        // معالجة انتهاء الجلسة أو إعادة الاتصال
         if (connection === 'close') {
             const statusCode = lastDisconnect?.error?.output?.statusCode;
 
             if (statusCode === DisconnectReason.loggedOut) {
-                console.log('❌ تم تسجيل الخروج. امسح auth_info وأعد الربط.');
+                console.log('❌ تم تسجيل الخروج. مسح الجلسة من قاعدة البيانات...');
+                await resetSession(); // مسح الجلسة من PostgreSQL
                 return;
             }
 
