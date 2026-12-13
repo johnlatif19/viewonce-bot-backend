@@ -1,18 +1,41 @@
-const fs = require('fs');
-const path = require('path');
-const config = require('../config');
+const cloudinary = require('cloudinary').v2;
 
-if (!fs.existsSync(config.downloadDir)) {
-    fs.mkdirSync(config.downloadDir, { recursive: true });
+cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
+});
+
+async function uploadMediaToCloudinary(buffer, mediaType) {
+    if (!buffer || buffer.length === 0) {
+        console.error('❌ الـ buffer فاضي!');
+        return null;
+    }
+
+    let resourceType = 'image';
+    if (mediaType === 'video' || mediaType === 'audio') {
+        resourceType = 'video';
+    }
+
+    return new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+            {
+                resource_type: resourceType,
+                folder: 'viewonce_vault',
+            },
+            (error, result) => {
+                if (error) {
+                    console.error('❌ فشل الرفع إلى Cloudinary:', error);
+                    return reject(error);
+                }
+                console.log(`✅ تم الرفع بنجاح: ${result.secure_url}`);
+                resolve(result.secure_url);
+            }
+        );
+
+        const { Readable } = require('stream');
+        Readable.from(buffer).pipe(uploadStream);
+    });
 }
 
-function saveMedia(buffer, mediaType) {
-    const extMap = { image: 'jpg', video: 'mp4', audio: 'mp3', document: 'bin' };
-    const ext = extMap[mediaType] || 'bin';
-    const filename = `viewonce_${Date.now()}.${ext}`;
-    const filepath = path.join(config.downloadDir, filename);
-    fs.writeFileSync(filepath, buffer);
-    return filepath;
-}
-
-module.exports = { saveMedia };
+module.exports = { uploadMediaToCloudinary };
