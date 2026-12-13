@@ -21,6 +21,7 @@ async function createConnection(phoneNumber) {
         if (connection === 'close') {
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             if (statusCode === DisconnectReason.loggedOut) {
+                console.log(`❌ تم تسجيل خروج الرقم ${phoneNumber}. جارٍ مسح الجلسة...`);
                 await resetSession();
                 return;
             }
