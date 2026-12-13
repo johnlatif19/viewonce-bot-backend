@@ -7,6 +7,10 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+app.get('/', (req, res) => {
+    res.json({ status: 'online', message: 'ViewOnce Bot API is running' });
+});
+
 app.post('/api/connect', async (req, res) => {
     const { phoneNumber } = req.body;
     if (!phoneNumber || !/^\d+$/.test(phoneNumber)) {
@@ -27,6 +31,7 @@ app.get('/api/status/:phoneNumber', (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
+
+app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Multi-session API on port ${PORT}`);
 });
