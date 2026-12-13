@@ -1,43 +1,32 @@
 const express = require('express');
 const cors = require('cors');
-const { createConnection } = require('./src/connection');
-const { handleMessages } = require('./src/handlers/message');
+const { startSession, getSessionStatus } = require('./src/sessionManager');
+require('dotenv').config();
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-let botStatus = 'starting';
+app.post('/api/connect', async (req, res) => {
+    const { phoneNumber } = req.body;
+    if (!phoneNumber || !/^\d+$/.test(phoneNumber)) {
+        return res.status(400).json({ error: 'رقم الهاتف مطلوب (أرقام فقط مع رمز الدولة)' });
+    }
 
-app.get('/health', (req, res) => {
-    res.json({ status: botStatus });
+    try {
+        const result = await startSession(phoneNumber);
+        res.json(result);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
-app.get('/status', (req, res) => {
-    res.json({
-        status: botStatus,
-        viewOnceSupported: global.sock ? global.sock.isViewOnceSupported : false
-    });
+app.get('/api/status/:phoneNumber', (req, res) => {
+    const { phoneNumber } = req.params;
+    res.json(getSessionStatus(phoneNumber));
 });
 
 const PORT = process.env.PORT || 3000;
-
-async function main() {
-    const sock = await createConnection();
-    global.sock = sock;
-
-    sock.ev.on('messages.upsert', async ({ messages }) => {
-        await handleMessages(sock, messages);
-    });
-
-    sock.ev.on('connection.update', ({ connection }) => {
-        if (connection === 'open') botStatus = 'online';
-        if (connection === 'close') botStatus = 'offline';
-    });
-
-    app.listen(PORT, () => {
-        console.log(`🚀 API listening on port ${PORT}`);
-    });
-}
-
-main().catch(console.error);
+app.listen(PORT, () => {
+    console.log(`🚀 Multi-session API on port ${PORT}`);
+});
