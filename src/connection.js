@@ -1,5 +1,5 @@
-const { default: makeWASocket, DisconnectReason, proto, initAuthCreds, BufferJSON } = require('@aldy11/baileys');
-const { default: usePostgresAuthState } = require('pg2s-baileys');
+const { default: makeWASocket, DisconnectReason, proto, initAuthCreds, BufferJSON, fetchLatestWaWebVersion } = require('@aldy11/baileys');
+const usePostgresAuthState = require('pg2s-baileys');
 const pino = require('pino');
 
 async function createConnection(phoneNumber) {
@@ -9,8 +9,11 @@ async function createConnection(phoneNumber) {
         { proto, initAuthCreds, BufferJSON }
     );
 
+    const { version } = await fetchLatestWaWebVersion();
+
     const sock = makeWASocket({
         auth: state,
+        version,
         printQRInTerminal: false,
         logger: pino({ level: 'silent' }),
     });
